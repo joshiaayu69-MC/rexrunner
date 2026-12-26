@@ -1,0 +1,43 @@
+# Rex Runner
+
+> Play Rex Runner — the classic Chrome Dino & T-Rex Runner game online for free, plus 12 themed editions with crisp retro sound effects, dark mode, one-tap sharing, and local high scores.
+
+Rex Runner is a fast, browser-based HTML5 Canvas endless runner inspired by the classic offline Chrome Dinosaur game. It runs without downloads or accounts and stores high scores locally in the browser.
+
+## Main Game & Languages
+
+- [Rex Runner (English)](https://rexrunner.com/): Play the classic Chrome Dino & T-Rex Game online for free.
+- [Rex Runner (Español)](https://rexrunner.com/es/): Spanish edition of Rex Runner.
+- [Rex Runner (Português)](https://rexrunner.com/pt/): Portuguese edition of Rex Runner.
+- [Rex Runner (Français)](https://rexrunner.com/fr/): French edition of Rex Runner.
+- [Rex Runner (Deutsch)](https://rexrunner.com/de/): German edition of Rex Runner.
+- [Rex Runner (日本語)](https://rexrunner.com/ja/): Japanese edition of Rex Runner.
+- [Rex Runner (한국어)](https://rexrunner.com/ko/): Korean edition of Rex Runner.
+
+## Themed Editions
+
+- [Night Dino Game](https://rexrunner.com/night/): Sprint with a cobalt-blue T-Rex under a pitch-black starry sky with dark OLED contrast.
+- [Color Dino Game](https://rexrunner.com/color/): Full-color T-Rex runner across golden sand and sunlit emerald cacti.
+- [Batman vs Joker](https://rexrunner.com/batman/): Sprint across Gotham asphalt as pixel-art Batman dodging Joker villains, bombs, and flying bats.
+- [Joker Run Game](https://rexrunner.com/joker/): Dash through Gotham streets as pixel-art Joker leaping barricades and spinning Batarangs.
+- [Dina Game](https://rexrunner.com/dina/): The pink female Chrome Dinosaur runner with blossoming cacti and dedicated high scores.
+- [Naruto Runner](https://rexrunner.com/naruto/): Shinobi ninja endless runner past Konoha rooftops dodging shurikens, kunai, and ninja crows.
+- [Squid Game Runner](https://rexrunner.com/squidgame/): Arena endless runner as player #456 dodging Pink Guards, coffin boxes, Dalgona tins, and drones.
+- [Wednesday Runner](https://rexrunner.com/wednesday/): Gothic Nevermore endless runner leaping over Thing and tombstones beneath midnight ravens.
+- [Godzilla Runner](https://rexrunner.com/godzilla/): Kaiju Tokyo endless runner dodging tanks, skyscrapers, and fighter jets.
+- [Halloween Runner](https://rexrunner.com/halloween/): Spooky twilight spirit runner dodging pumpkins, tombstones, and bubbling cauldrons.
+- [Santa Runner](https://rexrunner.com/santa/): Christmas rooftop runner dashing across snowy North Pole rooftops with Santa's gift sack.
+- [Mario Runner](https://rexrunner.com/mario/): Retro pixel plumber endless runner leaping over warp pipes, mushrooms, question blocks, and winged shells.
+
+## Research & Site Information
+
+- [Research](https://rexrunner.com/research/): An illustrative study of Chrome Dino gameplay patterns, survival curves, practice effects, and global habits.
+- [About](https://rexrunner.com/about.html): Learn more about Rex Runner.
+- [Contact](https://rexrunner.com/contact.html): Contact the Rex Runner team.
+- [Privacy Policy](https://rexrunner.com/privacy.html): Privacy policy for Rex Runner.
+- [Terms of Service](https://rexrunner.com/terms.html): Terms of service for Rex Runner.
+
+## Optional
+
+- [Sitemap](https://rexrunner.com/sitemap.xml): Full XML sitemap of all pages and alternate language links.
+- [Robots.txt](https://rexrunner.com/robots.txt): Crawler directives for search engines and bots.
