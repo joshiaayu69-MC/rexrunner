@@ -125,6 +125,17 @@ const HERO_HITBOX_DUCK = [
   { x: 16, y: 16, w: 18, h: 9 },
 ];
 
+const MARIO_HITBOX_RUN = [
+  { x: 12, y: 10, w: 16, h: 12 },
+  { x: 11, y: 22, w: 18, h: 10 },
+  { x: 10, y: 32, w: 18, h: 7 },
+];
+
+const MARIO_HITBOX_DUCK = [
+  { x: 13, y: 6, w: 21, h: 11 },
+  { x: 11, y: 17, w: 22, h: 6 },
+];
+
 const PTERO_HITBOX_UP = [
   { x: 4, y: 14, w: 12, h: 6 },
   { x: 16, y: 12, w: 20, h: 9 },
@@ -983,6 +994,11 @@ export class DinoGame {
     this.scaleY = 1;
     this.offsetX = 0;
     this.offsetY = 0;
+    this.isMobileViewport = false;
+    this.viewOriginX = 0;
+    this.viewWidth = GAME_WIDTH;
+    this.viewTopY = 0;
+    this.viewHeight = GAME_HEIGHT;
 
     this.state = 'idle';
     this.rafId = null;
@@ -1142,9 +1158,9 @@ export class DinoGame {
         p.y += p.vy * dtFrames;
         if (p.x < -12) p.x = GAME_WIDTH + 8;
         if (p.y > CONFIG.GROUND_LINE_Y + 2) {
-          p.y = -6;
+          p.y = this.viewTopY - 6;
           p.x = Math.random() * (GAME_WIDTH + 40);
-        } else if (p.y < -12) {
+        } else if (p.y < this.viewTopY - 12) {
           p.y = CONFIG.GROUND_LINE_Y;
           p.x = Math.random() * (GAME_WIDTH + 40);
         }
@@ -1200,11 +1216,57 @@ export class DinoGame {
       this.canvas.width = targetW;
       this.canvas.height = targetH;
     }
-    const uniformScale = Math.min(targetW / GAME_WIDTH, targetH / GAME_HEIGHT);
-    this.scaleX = uniformScale;
-    this.scaleY = uniformScale;
-    this.offsetX = (targetW - GAME_WIDTH * uniformScale) / 2;
-    this.offsetY = (targetH - GAME_HEIGHT * uniformScale) / 2;
+    const isFullscreen = Boolean(
+      document.fullscreenElement || document.webkitFullscreenElement
+    );
+    const isMobile = !isFullscreen && window.innerWidth <= 768;
+    this.isMobileViewport = isMobile;
+
+    if (isMobile) {
+      // On mobile viewports, show fewer horizontal world units so the Dino,
+      // obstacles, and score render at a crisp, playable physical size, with
+      // the ground anchored near the bottom and extra sky headroom for jumps.
+      const desiredViewWidth = Math.round(
+        Math.min(GAME_WIDTH, Math.max(330, rect.width / 1.08))
+      );
+      const uniformScale = Math.min(targetW / desiredViewWidth, targetH / GAME_HEIGHT);
+      const viewWidth = targetW / uniformScale;
+      const viewHeight = targetH / uniformScale;
+
+      this.scaleX = uniformScale;
+      this.scaleY = uniformScale;
+
+      if (viewWidth <= GAME_WIDTH + 0.5) {
+        const clampedViewW = Math.min(GAME_WIDTH, viewWidth);
+        const viewOriginX =
+          clampedViewW < GAME_WIDTH ? Math.min(12, Math.max(0, GAME_WIDTH - clampedViewW)) : 0;
+        const viewTopY = Math.min(0, GAME_HEIGHT - viewHeight);
+
+        this.offsetX = Math.round(-viewOriginX * uniformScale);
+        this.offsetY = Math.round(targetH - GAME_HEIGHT * uniformScale);
+        this.viewOriginX = viewOriginX;
+        this.viewWidth = clampedViewW;
+        this.viewTopY = viewTopY;
+        this.viewHeight = viewHeight;
+      } else {
+        this.offsetX = Math.round((targetW - GAME_WIDTH * uniformScale) / 2);
+        this.offsetY = Math.round((targetH - GAME_HEIGHT * uniformScale) / 2);
+        this.viewOriginX = 0;
+        this.viewWidth = GAME_WIDTH;
+        this.viewTopY = 0;
+        this.viewHeight = GAME_HEIGHT;
+      }
+    } else {
+      const uniformScale = Math.min(targetW / GAME_WIDTH, targetH / GAME_HEIGHT);
+      this.scaleX = uniformScale;
+      this.scaleY = uniformScale;
+      this.offsetX = (targetW - GAME_WIDTH * uniformScale) / 2;
+      this.offsetY = (targetH - GAME_HEIGHT * uniformScale) / 2;
+      this.viewOriginX = 0;
+      this.viewWidth = GAME_WIDTH;
+      this.viewTopY = 0;
+      this.viewHeight = GAME_HEIGHT;
+    }
     this.ctx.imageSmoothingEnabled = false;
     this.render();
   }
@@ -1646,13 +1708,18 @@ export class DinoGame {
   _getDinoBoxes() {
     const isHero = HERO_VARIANTS.has(this.variant);
     const isDuck = this.dino.ducking && !this.dino.jumping;
-    const template = isHero
-      ? isDuck
-        ? HERO_HITBOX_DUCK
-        : HERO_HITBOX_RUN
-      : isDuck
-        ? DINO_HITBOX_DUCK
-        : DINO_HITBOX_RUN;
+    const template =
+      this.variant === 'mario'
+        ? isDuck
+          ? MARIO_HITBOX_DUCK
+          : MARIO_HITBOX_RUN
+        : isHero
+          ? isDuck
+            ? HERO_HITBOX_DUCK
+            : HERO_HITBOX_RUN
+          : isDuck
+            ? DINO_HITBOX_DUCK
+            : DINO_HITBOX_RUN;
     return template.map((b) => ({
       x: this.dino.x + b.x,
       y: this.dino.y + b.y,
@@ -1763,10 +1830,23 @@ export class DinoGame {
     ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
     ctx.restore();
 
-    this._renderScene(ctx, pal, this.scaleX, this.scaleY, this.offsetX, this.offsetY);
+    this._renderScene(ctx, pal, this.scaleX, this.scaleY, this.offsetX, this.offsetY, {
+      originX: this.viewOriginX,
+      width: this.viewWidth,
+      topY: this.viewTopY,
+      height: this.viewHeight,
+      isMobile: this.isMobileViewport,
+    });
   }
 
-  _renderScene(ctx, pal, scaleX, scaleY, offsetX = 0, offsetY = 0) {
+  _renderScene(ctx, pal, scaleX, scaleY, offsetX = 0, offsetY = 0, view = null) {
+    const v = view || {
+      originX: 0,
+      width: GAME_WIDTH,
+      topY: 0,
+      height: GAME_HEIGHT,
+      isMobile: false,
+    };
     ctx.save();
     ctx.setTransform(scaleX, 0, 0, scaleY, offsetX, offsetY);
     ctx.imageSmoothingEnabled = false;
@@ -1785,12 +1865,19 @@ export class DinoGame {
             : this.invertProgress;
 
     if (baseNightOpacity > 0.04) {
+      const wrapMobile = v.isMobile && v.width < GAME_WIDTH;
       for (const s of this.stars) {
-        drawStar(ctx, s.x, s.y, s.frame, pal.star, baseNightOpacity * 0.85);
+        const starX = wrapMobile
+          ? v.originX + ((((s.x - v.originX) % v.width) + v.width) % v.width)
+          : s.x;
+        drawStar(ctx, starX, s.y, s.frame, pal.star, baseNightOpacity * 0.85);
       }
+      const renderMoonX = wrapMobile
+        ? v.originX + ((((this.moonX - v.originX) % v.width) + v.width) % v.width)
+        : this.moonX;
       drawMoon(
         ctx,
-        this.moonX,
+        renderMoonX,
         32,
         this.moonPhase,
         pal.moon,
@@ -1909,7 +1996,11 @@ export class DinoGame {
       2
     );
 
-    // Scoreboard (top-right)
+    // Scoreboard (top-right of active viewport)
+    const hudRightX = v.originX + v.width - (v.isMobile ? 12 : 14);
+    const hudTopY = v.topY + (v.isMobile ? 12 : 14);
+    const hudCenterX = v.originX + v.width / 2;
+
     ctx.font = '700 13px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
     ctx.textBaseline = 'top';
     ctx.textAlign = 'right';
@@ -1923,26 +2014,31 @@ export class DinoGame {
 
     if (showScore) {
       ctx.fillStyle = pal.fg;
-      ctx.fillText(scoreText, GAME_WIDTH - 14, 14);
+      ctx.fillText(scoreText, hudRightX, hudTopY);
     }
 
     if (this.highScore > 0) {
       ctx.fillStyle = pal.dim;
-      ctx.fillText(`HI ${formatScore(this.highScore)}`, GAME_WIDTH - 26 - scoreWidth, 14);
+      ctx.fillText(`HI ${formatScore(this.highScore)}`, hudRightX - 12 - scoreWidth, hudTopY);
     }
 
     // Idle prompt
     if (this.state === 'idle') {
+      const idleY = v.isMobile ? Math.round(v.topY + v.height * 0.42) : 68;
       ctx.textAlign = 'center';
       ctx.font = '600 11.5px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
       ctx.fillStyle = pal.dim;
-      ctx.fillText(this.startPrompt, GAME_WIDTH / 2, 68);
+      ctx.fillText(this.startPrompt, hudCenterX, idleY, v.width - 24);
     }
 
     // Game Over overlay
     if (this.state === 'gameover') {
-      drawPixelText(ctx, 'GAME OVER', GAME_WIDTH / 2, 48, pal.fg, 2, 3);
-      drawRestartIcon(ctx, GAME_WIDTH / 2, 92, pal.bg, pal.fg);
+      const gameOverY = v.isMobile
+        ? Math.round(v.topY + Math.max(42, v.height * 0.27))
+        : 48;
+      const restartY = v.isMobile ? gameOverY + 46 : 92;
+      drawPixelText(ctx, 'GAME OVER', hudCenterX, gameOverY, pal.fg, 2, 3);
+      drawRestartIcon(ctx, hudCenterX, restartY, pal.bg, pal.fg);
     }
 
     ctx.restore();

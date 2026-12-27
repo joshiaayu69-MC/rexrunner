@@ -985,6 +985,29 @@ export function drawPlayerSprite(
     return;
   }
 
+  // --- MARIO (align boots flush on top of the green grass strip at y=130) ---
+  if (variant === 'mario') {
+    const pack = EXTRA_SPRITES.mario;
+    let grid = pack.idle;
+    if (spriteName === 'dinoCrash') {
+      grid = pack.crash;
+    } else if (ducking) {
+      grid = animFrame === 0 ? pack.duck1 : pack.duck2;
+    } else if (spriteName === 'dinoRun1') {
+      grid = pack.run1;
+    } else if (spriteName === 'dinoRun2') {
+      grid = pack.run2;
+    }
+    let lastRow = grid.length - 1;
+    while (lastRow > 0 && grid[lastRow].trim().length === 0) lastRow--;
+    const boxHeight = ducking ? 26 : 42;
+    // GROUND_FEET_Y (133) is 3px below GROUND_LINE_Y (130, top of grass strip).
+    // Trim Mario's bottom blank sprite padding so his boots rest flush on y=130.
+    const drawY = ry + boxHeight - 3 - (lastRow + 1) * pixelScale;
+    drawColorGrid(ctx, grid, EXTRA_COLOR_MAPS.mario, rx, drawY, pixelScale);
+    return;
+  }
+
   // --- 7 NEW STANDALONE EDITIONS (naruto, squidgame, wednesday, godzilla, halloween, santa, mario) ---
   if (EXTRA_SPRITES[variant] && EXTRA_COLOR_MAPS[variant]) {
     const pack = EXTRA_SPRITES[variant];

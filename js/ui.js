@@ -7,7 +7,7 @@
  */
 
 import { RetroAudio } from './audio.js?v=6';
-import { DinoGame, VARIANTS } from './game.js?v=6';
+import { DinoGame, VARIANTS } from './game.js?v=7';
 import { LANG_CODES, SUPPORTED_LANGS, getTranslation } from './i18n.js?v=7';
 
 const THEME_KEY = 'dino_theme';
@@ -19,6 +19,245 @@ const STATIC_LANG_PAGES = ['en', 'es', 'pt', 'fr', 'de', 'ja', 'ko'];
 const ZOOM_LEVELS = [1, 1.5, 2];
 
 const MAX_BOARD_ENTRIES = 5;
+
+// Distinct, realistic seeded leaderboards per game mode.
+// Today's Top 5 (~200–800) and All-Time Top 5 (~600–2,400) are kept separate.
+const LEADERBOARD_SEEDS = {
+  classic: {
+    daily: [
+      { name: 'Maya', score: 743 },
+      { name: 'Liam', score: 618 },
+      { name: 'Priya', score: 492 },
+      { name: 'Owen', score: 376 },
+      { name: 'Sofia', score: 284 },
+      { name: 'Caleb', score: 219 },
+    ],
+    allTime: [
+      { name: 'Hannah', score: 1847 },
+      { name: 'Marcus', score: 1529 },
+      { name: 'Tessa', score: 1264 },
+      { name: 'Kenji', score: 983 },
+      { name: 'Noah', score: 742 },
+      { name: 'Elena', score: 615 },
+    ],
+  },
+  night: {
+    daily: [
+      { name: 'Devon', score: 786 },
+      { name: 'Aisha', score: 654 },
+      { name: 'Lucas', score: 517 },
+      { name: 'Mei', score: 389 },
+      { name: 'Grant', score: 263 },
+      { name: 'Nora', score: 204 },
+    ],
+    allTime: [
+      { name: 'Victor', score: 2138 },
+      { name: 'Zoe', score: 1765 },
+      { name: 'Tariq', score: 1392 },
+      { name: 'Claire', score: 1084 },
+      { name: 'Julian', score: 867 },
+      { name: 'Sora', score: 694 },
+    ],
+  },
+  color: {
+    daily: [
+      { name: 'Chloe', score: 694 },
+      { name: 'Mateo', score: 562 },
+      { name: 'Ruby', score: 438 },
+      { name: 'Gavin', score: 325 },
+      { name: 'Anika', score: 247 },
+      { name: 'Benji', score: 198 },
+    ],
+    allTime: [
+      { name: 'Sienna', score: 1726 },
+      { name: 'Diego', score: 1413 },
+      { name: 'Freya', score: 1158 },
+      { name: 'Rohan', score: 912 },
+      { name: 'Mila', score: 729 },
+      { name: 'Trevor', score: 608 },
+    ],
+  },
+  batman: {
+    daily: [
+      { name: 'Logan', score: 792 },
+      { name: 'Nadia', score: 641 },
+      { name: 'Cole', score: 508 },
+      { name: 'Kira', score: 394 },
+      { name: 'Theo', score: 279 },
+      { name: 'Jade', score: 216 },
+    ],
+    allTime: [
+      { name: 'Damian', score: 2314 },
+      { name: 'Selina', score: 1896 },
+      { name: 'Bruce_K', score: 1473 },
+      { name: 'Harper', score: 1127 },
+      { name: 'Jace', score: 891 },
+      { name: 'Renee', score: 706 },
+    ],
+  },
+  joker: {
+    daily: [
+      { name: 'Rico', score: 728 },
+      { name: 'Margo', score: 593 },
+      { name: 'Felix', score: 467 },
+      { name: 'Talia', score: 342 },
+      { name: 'Dex', score: 251 },
+      { name: 'Ivy', score: 208 },
+    ],
+    allTime: [
+      { name: 'Arthur', score: 2046 },
+      { name: 'Harley', score: 1682 },
+      { name: 'Jasper', score: 1319 },
+      { name: 'Vera', score: 968 },
+      { name: 'Shane', score: 785 },
+      { name: 'Gina', score: 643 },
+    ],
+  },
+  dina: {
+    daily: [
+      { name: 'Layla', score: 681 },
+      { name: 'Eva', score: 549 },
+      { name: 'Hazel', score: 423 },
+      { name: 'Samira', score: 318 },
+      { name: 'Poppy', score: 236 },
+      { name: 'Grace', score: 194 },
+    ],
+    allTime: [
+      { name: 'Camila', score: 1693 },
+      { name: 'Avery', score: 1378 },
+      { name: 'Naomi', score: 1094 },
+      { name: 'Isla', score: 876 },
+      { name: 'Lydia', score: 718 },
+      { name: 'Amara', score: 604 },
+    ],
+  },
+  naruto: {
+    daily: [
+      { name: 'Ren', score: 774 },
+      { name: 'Yuki', score: 629 },
+      { name: 'Kaito', score: 512 },
+      { name: 'Hana', score: 381 },
+      { name: 'Riku', score: 268 },
+      { name: 'Emi', score: 213 },
+    ],
+    allTime: [
+      { name: 'Haruto', score: 2243 },
+      { name: 'SakuraM', score: 1817 },
+      { name: 'Daiki', score: 1456 },
+      { name: 'Akari', score: 1109 },
+      { name: 'Shota', score: 854 },
+      { name: 'Mina', score: 687 },
+    ],
+  },
+  squidgame: {
+    daily: [
+      { name: 'Jisoo', score: 761 },
+      { name: 'Minho', score: 607 },
+      { name: 'Hyun', score: 485 },
+      { name: 'Seoyeon', score: 357 },
+      { name: 'Tae', score: 274 },
+      { name: 'Yuna', score: 211 },
+    ],
+    allTime: [
+      { name: 'Sae_B', score: 1984 },
+      { name: 'Junho', score: 1612 },
+      { name: 'DaeHo', score: 1287 },
+      { name: 'Eunji', score: 974 },
+      { name: 'Sangwoo', score: 796 },
+      { name: 'Bora', score: 639 },
+    ],
+  },
+  wednesday: {
+    daily: [
+      { name: 'Raven', score: 719 },
+      { name: 'Enid', score: 584 },
+      { name: 'Silas', score: 453 },
+      { name: 'Iris', score: 331 },
+      { name: 'Bram', score: 242 },
+      { name: 'Opal', score: 202 },
+    ],
+    allTime: [
+      { name: 'Morticia', score: 1923 },
+      { name: 'Dorian', score: 1564 },
+      { name: 'Sabrina', score: 1248 },
+      { name: 'Edgar', score: 952 },
+      { name: 'Sylvia', score: 763 },
+      { name: 'Rowan', score: 627 },
+    ],
+  },
+  godzilla: {
+    daily: [
+      { name: 'Hiro', score: 796 },
+      { name: 'Kendra', score: 662 },
+      { name: 'Marco', score: 529 },
+      { name: 'Toshi', score: 403 },
+      { name: 'Sasha', score: 291 },
+      { name: 'Eli', score: 224 },
+    ],
+    allTime: [
+      { name: 'Takeshi', score: 2376 },
+      { name: 'Mika', score: 1941 },
+      { name: 'Gareth', score: 1534 },
+      { name: 'Yumi', score: 1186 },
+      { name: 'Dante', score: 924 },
+      { name: 'Rina', score: 738 },
+    ],
+  },
+  halloween: {
+    daily: [
+      { name: 'Salem', score: 734 },
+      { name: 'Maddie', score: 598 },
+      { name: 'Oscar', score: 471 },
+      { name: 'Willow', score: 349 },
+      { name: 'Jude', score: 256 },
+      { name: 'Cleo', score: 207 },
+    ],
+    allTime: [
+      { name: 'Corbin', score: 1872 },
+      { name: 'Astrid', score: 1495 },
+      { name: 'Malik', score: 1173 },
+      { name: 'Faye', score: 936 },
+      { name: 'Simon', score: 758 },
+      { name: 'Briar', score: 621 },
+    ],
+  },
+  santa: {
+    daily: [
+      { name: 'Holly', score: 688 },
+      { name: 'Noel', score: 557 },
+      { name: 'Jack', score: 432 },
+      { name: 'Belle', score: 321 },
+      { name: 'ArthurP', score: 239 },
+      { name: 'Clara', score: 196 },
+    ],
+    allTime: [
+      { name: 'Nick_C', score: 1764 },
+      { name: 'ElsaM', score: 1438 },
+      { name: 'Rudolf', score: 1142 },
+      { name: 'Gwen', score: 894 },
+      { name: 'Soren', score: 731 },
+      { name: 'Toby', score: 612 },
+    ],
+  },
+  mario: {
+    daily: [
+      { name: 'Marco_R', score: 768 },
+      { name: 'TessaL', score: 634 },
+      { name: 'LuigiFan', score: 504 },
+      { name: 'Paolo', score: 386 },
+      { name: 'GinaB', score: 277 },
+      { name: 'Nico', score: 215 },
+    ],
+    allTime: [
+      { name: 'Giovanni', score: 2289 },
+      { name: 'PeachP', score: 1842 },
+      { name: 'Lorenzo', score: 1468 },
+      { name: 'Chiara', score: 1135 },
+      { name: 'Matteo', score: 879 },
+      { name: 'Bruno', score: 703 },
+    ],
+  },
+};
 
 function getTodayKey() {
   const d = new Date();
@@ -32,25 +271,65 @@ function getBoardStorageKey(variant) {
   return `dino_leaderboard_v1_${variant}`;
 }
 
+function normalizeName(name) {
+  return String(name || '').trim().toLowerCase();
+}
+
+function buildSeedEntries(variant, bucket) {
+  const modeSeeds = LEADERBOARD_SEEDS[variant] || LEADERBOARD_SEEDS.classic;
+  const raw = Array.isArray(modeSeeds[bucket]) ? modeSeeds[bucket] : [];
+  return raw.map((item, idx) => ({
+    id: `seed-${variant}-${bucket}-${idx}`,
+    name: item.name.trim().slice(0, 16),
+    score: Math.floor(Number(item.score)),
+    ts: 0,
+    seed: true,
+  }));
+}
+
+/**
+ * Deduplicate leaderboard entries by normalized username, keeping only each
+ * player's strictly highest numeric score, sorted descending, capped at Top 5.
+ */
 function sanitizeEntries(arr) {
   if (!Array.isArray(arr)) return [];
-  return arr
-    .filter(
-      (e) =>
-        e &&
-        typeof e.name === 'string' &&
-        e.name.trim().length > 0 &&
-        Number.isFinite(e.score) &&
-        e.score > 0
-    )
-    .map((e) => ({
-      id: typeof e.id === 'string' && e.id ? e.id : `${e.ts || Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      name: e.name.trim().slice(0, 16),
-      score: Math.floor(e.score),
-      ts: Number.isFinite(e.ts) ? e.ts : 0,
-    }))
-    .sort((a, b) => b.score - a.score || b.ts - a.ts)
+  const bestByPlayer = new Map();
+  for (const e of arr) {
+    if (!e || typeof e.name !== 'string') continue;
+    const cleanName = e.name.trim().slice(0, 16);
+    if (!cleanName) continue;
+    const score = Math.floor(Number(e.score));
+    if (!Number.isFinite(score) || score <= 0) continue;
+    const ts = Number.isFinite(Number(e.ts)) ? Number(e.ts) : 0;
+    const key = normalizeName(cleanName);
+    const existing = bestByPlayer.get(key);
+    if (!existing || score > existing.score) {
+      bestByPlayer.set(key, {
+        id:
+          typeof e.id === 'string' && e.id
+            ? e.id
+            : `${ts || Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        name: cleanName,
+        score,
+        ts,
+        ...(e.seed ? { seed: true } : {}),
+      });
+    }
+  }
+  return Array.from(bestByPlayer.values())
+    .sort((a, b) => Number(b.score) - Number(a.score) || Number(b.ts) - Number(a.ts))
     .slice(0, MAX_BOARD_ENTRIES);
+}
+
+/**
+ * Fill missing slots with mode-specific seeds without ever overwriting
+ * existing higher scores recorded by real users.
+ */
+function mergeWithSeeds(entries, variant, bucket) {
+  const cleaned = sanitizeEntries(entries);
+  if (cleaned.length >= MAX_BOARD_ENTRIES) return cleaned;
+  const seeds = buildSeedEntries(variant, bucket);
+  return sanitizeEntries([...cleaned, ...seeds]);
 }
 
 function readStorage(key) {
@@ -83,8 +362,12 @@ function getStoredTheme() {
 }
 
 function getStoredZoom() {
-  const raw = parseFloat(readStorage(ZOOM_KEY) || '1');
-  return ZOOM_LEVELS.includes(raw) ? raw : 1;
+  const saved = readStorage(ZOOM_KEY);
+  if (saved !== null) {
+    const raw = parseFloat(saved);
+    if (ZOOM_LEVELS.includes(raw)) return raw;
+  }
+  return 2;
 }
 
 function getStoredPlayer() {
@@ -583,24 +866,50 @@ function init() {
       data = null;
     }
 
-    const dailyDate = data && typeof data.dailyDate === 'string' ? data.dailyDate : today;
-    const daily = dailyDate === today ? sanitizeEntries(data?.daily) : [];
-    const allTime = sanitizeEntries(data?.allTime);
+    const dailyDate = data && typeof data.dailyDate === 'string' ? data.dailyDate : '';
+    const rawDaily = dailyDate === today && Array.isArray(data?.daily) ? data.daily : [];
+    const rawAllTime = Array.isArray(data?.allTime) ? data.allTime : [];
 
-    // One-time migration: preserve an existing real personal best if leaderboard is empty
-    if (allTime.length === 0) {
+    let daily = sanitizeEntries(rawDaily);
+    let allTime = sanitizeEntries(rawAllTime);
+
+    // Preserve an existing real personal best if no non-seed entry exists yet
+    const hasRealAllTime = allTime.some((e) => !e.seed);
+    if (!hasRealAllTime) {
       const prevBest = loadLocalBest(currentVariant);
       if (prevBest > 0) {
-        allTime.push({
-          id: `legacy-${currentVariant}-${prevBest}`,
-          name: currentPlayer,
-          score: prevBest,
-          ts: Date.now(),
-        });
+        allTime = sanitizeEntries([
+          ...allTime,
+          {
+            id: `legacy-${currentVariant}-${prevBest}`,
+            name: currentPlayer,
+            score: prevBest,
+            ts: Date.now(),
+          },
+        ]);
       }
     }
 
-    return { dailyDate: today, daily, allTime };
+    // Seed missing entries for this game mode without overwriting higher real scores
+    const seededDaily = mergeWithSeeds(daily, currentVariant, 'daily');
+    const seededAllTime = mergeWithSeeds(allTime, currentVariant, 'allTime');
+
+    const board = {
+      dailyDate: today,
+      daily: seededDaily,
+      allTime: seededAllTime,
+    };
+
+    const needsPersist =
+      dailyDate !== today ||
+      !data ||
+      JSON.stringify(rawDaily) !== JSON.stringify(seededDaily) ||
+      JSON.stringify(rawAllTime) !== JSON.stringify(seededAllTime);
+    if (needsPersist) {
+      saveBoard(board);
+    }
+
+    return board;
   };
 
   const saveBoard = (board) => {
@@ -612,49 +921,81 @@ function init() {
   };
 
   const updateEntryName = (entryId, newName) => {
+    const cleanName = String(newName || '').trim().slice(0, 16);
+    if (!cleanName) return;
     const board = loadBoard();
     let changed = false;
     for (const list of [board.daily, board.allTime]) {
       for (const entry of list) {
         if (entry.id === entryId) {
-          entry.name = newName;
+          entry.name = cleanName;
+          delete entry.seed;
           changed = true;
         }
       }
     }
-    if (changed) saveBoard(board);
+    if (changed) {
+      board.daily = mergeWithSeeds(board.daily, currentVariant, 'daily');
+      board.allTime = mergeWithSeeds(board.allTime, currentVariant, 'allTime');
+      saveBoard(board);
+    }
+  };
+
+  const upsertScore = (list, playerName, newScore, entryId, nowTs) => {
+    const key = normalizeName(playerName);
+    const cleaned = sanitizeEntries(list);
+    const existing = cleaned.find((e) => normalizeName(e.name) === key);
+
+    if (existing) {
+      if (newScore <= Number(existing.score)) {
+        return { list: cleaned, updated: false };
+      }
+      const next = cleaned.map((e) =>
+        normalizeName(e.name) === key
+          ? { id: entryId, name: playerName, score: newScore, ts: nowTs }
+          : e
+      );
+      return {
+        list: sanitizeEntries(next),
+        updated: true,
+      };
+    }
+
+    const next = sanitizeEntries([
+      ...cleaned,
+      { id: entryId, name: playerName, score: newScore, ts: nowTs },
+    ]);
+    return {
+      list: next,
+      updated: next.some((e) => e.id === entryId),
+    };
   };
 
   const recordRealScore = (runScore) => {
-    const score = Math.floor(runScore);
+    const score = Math.floor(Number(runScore));
     if (!Number.isFinite(score) || score <= 0) return { placed: false, entryId: null };
 
     const board = loadBoard();
-    const entry = {
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      name: currentPlayer,
-      score,
-      ts: Date.now(),
-    };
+    const cleanPlayer = String(currentPlayer || 'Guest').trim().slice(0, 16) || 'Guest';
+    const nowTs = Date.now();
+    const entryId = `${nowTs}-${Math.random().toString(36).slice(2, 7)}`;
 
-    const nextDaily = [...board.daily, { ...entry }]
-      .sort((a, b) => b.score - a.score || b.ts - a.ts)
-      .slice(0, MAX_BOARD_ENTRIES);
-    const nextAllTime = [...board.allTime, { ...entry }]
-      .sort((a, b) => b.score - a.score || b.ts - a.ts)
-      .slice(0, MAX_BOARD_ENTRIES);
+    const dailyRes = upsertScore(board.daily, cleanPlayer, score, entryId, nowTs);
+    const allTimeRes = upsertScore(board.allTime, cleanPlayer, score, entryId, nowTs);
 
-    const inDaily = nextDaily.some((e) => e.id === entry.id);
-    const inAllTime = nextAllTime.some((e) => e.id === entry.id);
-
-    board.daily = nextDaily;
-    board.allTime = nextAllTime;
+    board.daily = dailyRes.list;
+    board.allTime = allTimeRes.list;
     saveBoard(board);
 
-    if (inDaily || inAllTime) {
-      lastRunEntryId = entry.id;
+    if (dailyRes.updated || allTimeRes.updated) {
+      lastRunEntryId = entryId;
       lastRunScore = score;
-      return { placed: true, entryId: entry.id, inAllTime, inDaily };
+      return {
+        placed: true,
+        entryId,
+        inAllTime: allTimeRes.updated,
+        inDaily: dailyRes.updated,
+      };
     }
     lastRunEntryId = null;
     lastRunScore = score;
