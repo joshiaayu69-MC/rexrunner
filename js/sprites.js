@@ -317,16 +317,21 @@ const BATMAN_COLORS = {
 };
 
 const JOKER_COLORS = {
-  H: '#247b3c', // bright green hair
-  L: '#36a852', // lighter green hair highlight
-  W: '#f4f4f6', // white clown face / gloves
-  R: '#a62626', // crimson red suit jacket
-  D: '#7a1919', // dark red suit shading
-  Y: '#f2c94c', // yellow vest
-  G: '#2d6a4f', // green collar / tie
-  B: '#2b6cb0', // blue eye accent
-  M: '#e11d48', // bright red smile / nose
-  K: '#1f242c', // dark shoes / outline
+  H: '#168a3e', // vibrant green slicked hair
+  L: '#4ade80', // toxic-green hair highlight
+  E: '#12562e', // deep emerald hair shadow
+  W: '#f8fafc', // chalk-white clown face / gloves
+  S: '#cbd5e1', // subtle cool face/glove shadow
+  R: '#c21c24', // vivid crimson suit coat
+  D: '#7f1d1d', // deep crimson coat shading
+  Y: '#facc15', // golden-yellow vest
+  O: '#ca8a04', // vest shadow / buttons
+  G: '#0f766e', // teal-green collared shirt
+  T: '#14b8a6', // teal shirt highlight
+  B: '#2563eb', // iconic blue eye makeup accent
+  M: '#e11d48', // bright crimson nose & smile lips
+  N: '#3a4252', // subtle dark-mode shoe highlight
+  K: '#14141a', // crisp ink outline / dark hair root / shoes
 };
 
 const HAZARD_COLORS = {
@@ -487,147 +492,161 @@ const BATMAN_DUCK2 = [
 ];
 
 // ---------------------------------------------------------------------------
-// Complete Pixel-Art JOKER (22x23 -> 44x46 logical px at scale 2)
-// Matches the red-suit, yellow-vest, green-hair Joker from the screenshot
+// Complete Pixel-Art JOKER (24x21 -> 48x42 logical px at scale 2, duck 24x13)
+// Right-facing side-profile runner: slicked green hair, outlined chalk-white
+// clown face with blue eye mark & crimson grin, teal shirt, yellow vest,
+// crimson coat & dark dress shoes — boots grounded flush on the asphalt.
 // ---------------------------------------------------------------------------
 const JOKER_IDLE = [
-  '        HHLLHH        ',
-  '       HHLLLLHH       ',
-  '       HWWWWBWH       ',
-  '       HWWWWWWH       ',
-  '       HWMMMWMW       ',
-  '        WMMMWW        ',
-  '       GGGGGG         ',
-  '      RRGYYGGRR       ',
-  '     RRRRGYYGRRR      ',
-  '     RRRGGYYGRRR      ',
-  '     DRRRGYYGRRD      ',
-  '     WRRRYYYYRRW      ',
-  '     WRRYYYYYYRW      ',
-  '      RRRYYYYRR       ',
-  '      DRRR  RRD       ',
-  '      RRR   RRR       ',
-  '      RRR   RRR       ',
-  '      DRR   RRD       ',
-  '      RRR   RRR       ',
-  '      KKK   KKK       ',
-  '     KKKK   KKKK      ',
-  '                      ',
-  '                      ',
+  '       EELLLLHHK        ',
+  '      EHLLLLHHHHK       ',
+  '     EHHLLHHHEEKK       ',
+  '     EHHEHEKWWWWK       ',
+  '      EHEEKWWBKWK       ',
+  '       EKWWWWWWMMK      ',
+  '        KWSWMMMWK       ',
+  '        KWWMMWWK        ',
+  '       KKGGTTGGK        ',
+  '      KRRRGGYGRRK       ',
+  '     KDRRRGYYYGRRK      ',
+  '     KDRRGGYOYGRRK      ',
+  '     KDRRRYOYOGRRK      ',
+  '     KWKRRYYYYRKWK      ',
+  '      KDRRRYOYRRK       ',
+  '      KDRRK  RRRK       ',
+  '      KDRRK  RRRK       ',
+  '      KDRK   RRDK       ',
+  '      KRRK   RRDK       ',
+  '      KNNK   KNNK       ',
+  '      KKKKK  KKKKK      ',
 ];
 
 const JOKER_RUN1 = [
-  '        HHLLHH        ',
-  '       HHLLLLHH       ',
-  '       HWWWWBWH       ',
-  '       HWWWWWWH       ',
-  '       HWMMMWMW       ',
-  '        WMMMWW        ',
-  '       GGGGGG         ',
-  '     RRRRGYYGRRR      ',
-  '    WRRRRGYYGRRWW     ',
-  '    WRRRGYYYYGRR      ',
-  '     DRRRYYYYRRD      ',
-  '      RRYYYYYYR       ',
-  '      RRRYYYYRR       ',
-  '     RRRR   RRR       ',
-  '    DRRR     RRD      ',
-  '   RRR       RRR      ',
-  '   KKK        KKK     ',
-  '  KKKK        KKK     ',
-  '                      ',
-  '                      ',
-  '                      ',
-  '                      ',
-  '                      ',
+  '        EELLLLHHK       ',
+  '       EHLLLLHHHHK      ',
+  '      EHHLLHHHEEKK      ',
+  '      EHHEHEKWWWWK      ',
+  '       EHEEKWWBKWK      ',
+  '        EKWWWWWWMMK     ',
+  '         KWSWMMMWK      ',
+  '         KWWMMWWK       ',
+  '       KKGGTTGGK        ',
+  '      KRRRGGYGRRRKK     ',
+  '    KKDRRRGYYYGRRRKWK   ',
+  '   KDRRRGGYOYGRRRK KK   ',
+  '  KDRRKKRRYYYYRKK       ',
+  '  KWK  KDRRYOYRK        ',
+  '   K  KDRRK RRRRK       ',
+  '     KDRRK   RRRRK      ',
+  '    KDRRK     RRRDK     ',
+  '   KDRRK       RRRK     ',
+  '  KDRK         KRRK     ',
+  '  KNNK         KNNK     ',
+  '  KKKKK        KKKKK    ',
 ];
 
 const JOKER_RUN2 = [
-  '        HHLLHH        ',
-  '       HHLLLLHH       ',
-  '       HWWWWBWH       ',
-  '       HWWWWWWH       ',
-  '       HWMMMWMW       ',
-  '        WMMMWW        ',
-  '       GGGGGG         ',
-  '      RRRGYYGRRR      ',
-  '     RRRRGYYGRRRR     ',
-  '     DRRGGYYGRRWW     ',
-  '      RRRYYYYRRW      ',
-  '      RRYYYYYYR       ',
-  '      RRRYYYYRR       ',
-  '       RRR  RR        ',
-  '       DRR  DRR       ',
-  '       KKK   RRR      ',
-  '      KKK    KKK      ',
-  '      KKK    KKKK     ',
-  '                      ',
-  '                      ',
-  '                      ',
-  '                      ',
-  '                      ',
+  '         EELLLLHHK      ',
+  '        EHLLLLHHHHK     ',
+  '       EHHLLHHHEEKK     ',
+  '       EHHEHEKWWWWK     ',
+  '        EHEEKWWBKWK     ',
+  '         EKWWWWWWMMK    ',
+  '          KWSWMMMWK     ',
+  '          KWWMMWWK      ',
+  '        KKGGTTGGK       ',
+  '     KKKRRRGGYGRRK      ',
+  '    KDRRRRRGYYYGRRK     ',
+  '   KDRRRKGGYOYGRRRRK    ',
+  '  KWKK  KRRYYYYRRKWK    ',
+  '   K    KDRRYOYRKKK     ',
+  '        KRRK RRRK       ',
+  '        KRRK KRRK       ',
+  '       KDRK   RRRK      ',
+  '       KRRK   KRRK      ',
+  '       KNNK   KNNK      ',
+  '      KNNKK   KNNK      ',
+  '      KKKKK   KKKKK     ',
+];
+
+const JOKER_JUMP = [
+  '        EELLLLHHK       ',
+  '       EHLLLLHHHHK      ',
+  '      EHHLLHHHEEKK      ',
+  '      EHHEHEKWWWWK      ',
+  '       EHEEKWWBKWK      ',
+  '  KWK   EKWWWWWWMMK KWK ',
+  '  KRRK   KWSWMMMWK KRRK ',
+  '   KRRK  KWWMMWWKKKRRK  ',
+  '    KRRKKKGGTTGGKRRRK   ',
+  '     KRRRRGGYOYGRRRK    ',
+  '      KDRRGYYYYYRKK     ',
+  '     KKDRRGYOYOYRK      ',
+  '    KDRRRRRYYYYRRK      ',
+  '     KKKDRRRYOYRRK      ',
+  '       KDRRK  RRRK      ',
+  '      KDRRK   KRRRK     ',
+  '      KNNK     KNNK     ',
+  '     KKKKK     KKKKK    ',
+  '                        ',
+  '                        ',
+  '                        ',
 ];
 
 const JOKER_CRASH = [
-  '      HHLLHH          ',
-  '     HHLLLLHH         ',
-  '     HWBWWBWH         ',
-  '     HWWMMWWH         ',
-  '      WMMMMW          ',
-  '   W  GGGGGG  W       ',
-  '  WRRRRGYYGRRRRW      ',
-  '   DRRRGYYGRRRD       ',
-  '    RRRYYYYRRR        ',
-  '     RRYYYYRR         ',
-  '     RRR  RRR         ',
-  '    DRR    RRD        ',
-  '   RRR      RRR       ',
-  '   KKK      KKK       ',
-  '  KKKK       KKKK     ',
-  '                      ',
-  '                      ',
-  '                      ',
-  '                      ',
-  '                      ',
-  '                      ',
-  '                      ',
-  '                      ',
+  '      EELLLLHHK         ',
+  '     EHLLLLHHHHK        ',
+  '    EHLLLHHHEEKK        ',
+  '    EHEEHEKWWWWK        ',
+  '     EHEEKWBWKWK        ',
+  '  KWK EKWWBWWMMK   KWK  ',
+  '  KRRK KWSWMMMWK  KRRK  ',
+  '   KRRK KWWMMWWK KRRK   ',
+  '    KRRKKKGGTTGGKRRK    ',
+  '     KRRRRGGYYYGRRK     ',
+  '      KDRRGGYOYGRK      ',
+  '      KDRRGYYYYRRK      ',
+  '      KDRRRYOYRRK       ',
+  '     KDRRK  RRRRK       ',
+  '     KDRRK   RRRK       ',
+  '    KDRRK    DRRK       ',
+  '    KRRK     KRRK       ',
+  '    KRRK     KRRK       ',
+  '    KNNK     KNNK       ',
+  '    KNNK     KNNK       ',
+  '   KKKKK     KKKKK      ',
 ];
 
 const JOKER_DUCK1 = [
-  '                      ',
-  '            HHLLHH    ',
-  '      RRRR HLLLLHH    ',
-  '    WRRRRRRHWWWWBWH   ',
-  '   DRRRGYYGHWMMMWMW   ',
-  '   RRRYYYYGGWMMMWW    ',
-  '    RRYYYYYYRRRWW     ',
-  '     RRR  RRRR        ',
-  '    DRR    DRR        ',
-  '   KKK     KKK        ',
-  '  KKKK     KKKK       ',
-  '                      ',
-  '                      ',
-  '                      ',
-  '                      ',
+  '              EELLLLHHK ',
+  '       KKK   EHLLLLHHHHK',
+  '    KKDRRRKK EHHLLHHEEKK',
+  '   KDRRRRRRRKEHEHEKWWWWK',
+  '  KDRRRRRRGGKTGGKWWBKWK ',
+  ' KDRRRRGGYYYYYGGWWWWMMK ',
+  '  KKKDRRGGYOYOGWSWMMWK  ',
+  '    KDRRRYYYYRKKWWMMK   ',
+  '   KDRRRK RRRRK KKKK    ',
+  '  KDRRK    RRRDK        ',
+  '  KNNK     KNNK         ',
+  '  KNNK     KNNK         ',
+  '  KKKKK    KKKKK        ',
 ];
 
 const JOKER_DUCK2 = [
-  '                      ',
-  '            HHLLHH    ',
-  '     RRRRR HLLLLHH    ',
-  '    RRRRRRRHWWWWBWH   ',
-  '   DRRRGYYGHWMMMWMW   ',
-  '   WRRYYYYGGWMMMWW    ',
-  '    RRYYYYYYRRR       ',
-  '      RRR  RRRW       ',
-  '     DRR    RRD       ',
-  '     KKK    KKK       ',
-  '    KKKK   KKKK       ',
-  '                      ',
-  '                      ',
-  '                      ',
-  '                      ',
+  '              EELLLLHHK ',
+  '        KK   EHLLLLHHHHK',
+  '     KKDRRKK EHHLLHHEEKK',
+  '   KKDRRRRRRKEHEHEKWWWWK',
+  '  KDRRRRRRGGKTGGKWWBKWK ',
+  ' KDRRRRGGYYYYYGGWWWWMMK ',
+  '  KKDRRRGGYOYOGWSWMMWK  ',
+  '    KDRRRYYYYRKKWWMMK   ',
+  '     KRRRK RRRRK KKKK   ',
+  '     KRRK   DRRK        ',
+  '     KNNK   KNNK        ',
+  '     KNNK   KNNK        ',
+  '     KKKKK  KKKKK       ',
 ];
 
 // ---------------------------------------------------------------------------
@@ -969,19 +988,21 @@ export function drawPlayerSprite(
     return;
   }
 
-  // --- JOKER (complete villain pixel sprite) ---
+  // --- JOKER (complete villain pixel sprite, 24x21 grounded flush) ---
   if (variant === 'joker') {
     let grid = JOKER_IDLE;
     if (spriteName === 'dinoCrash') {
       grid = JOKER_CRASH;
     } else if (ducking) {
       grid = animFrame === 0 ? JOKER_DUCK1 : JOKER_DUCK2;
+    } else if (spriteName === 'dinoJump') {
+      grid = JOKER_JUMP;
     } else if (spriteName === 'dinoRun1') {
       grid = JOKER_RUN1;
     } else if (spriteName === 'dinoRun2') {
       grid = JOKER_RUN2;
     }
-    drawColorGrid(ctx, grid, JOKER_COLORS, rx, ry, pixelScale);
+    drawColorGrid(ctx, grid, JOKER_COLORS, rx - 2, ry, pixelScale);
     return;
   }
 

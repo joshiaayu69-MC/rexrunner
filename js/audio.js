@@ -1,106 +1,66 @@
 /**
- * Zero-dependency Web Audio API synthesizer (+ tuned Web Speech API for Batman)
- * for Chrome Dino Runner.
+ * Hybrid Audio Engine for RexRunner (Chrome Dino Runner & Variants).
  *
- * Variant-specific sound packs:
- *  - classic / night / color : Authentic retro chrome://dino 8-bit cues
- *  - joker                   : Breathy multi-formant laughing bursts + slapback echo
- *  - batman                  : Deep natural-paced "I am Batman." voice + cape swoosh
- *  - dina                    : Cute pastel pentatonic bubble-pop & music-box tones
- *
- * Optional real audio file override:
- *  If you place your own MP3/WAV/OGG clips inside /audio/ (for example,
- *  a CC0 laugh clip or recorded voice line), list them in CUSTOM_AUDIO below
- *  to play those real recordings directly with zero code changes elsewhere.
- *  Leave keys null/omitted to use the built-in sounds with zero 404 errors.
+ * - Classic / Night / Color : Pure Web Audio API tuned to offline Chromium cues
+ *                             (rising jump sweep, 880Hz -> 1175Hz milestone chime,
+ *                             low double-buzz game over). Zero network requests.
+ * - Joker / Batman / Godzilla / Halloween / Santa :
+ *                             Lazy-loads only the active theme's local .mp3/.wav
+ *                             assets from /assets/audio/<theme>/ via fetch() +
+ *                             AudioContext.decodeAudioData(), with voice debouncing
+ *                             and graceful Web Audio fallbacks.
+ * - Dina / Naruto / Squid Game / Wednesday / Mario :
+ *                             Built-in Web Audio API cues (ready for drop-in files
+ *                             in /assets/audio/<theme>/ later if desired).
  */
 
 const MUTE_KEY = 'dino_muted';
 
-// Example (uncomment after placing files in /audio/):
-// const CUSTOM_AUDIO = {
-//   joker: {
-//     jump: '/audio/joker-jump.mp3',
-//     score: '/audio/joker-score.mp3',
-//     gameover: '/audio/joker-laugh.mp3',
-//   },
-//   batman: {
-//     jump: '/audio/i-am-batman.mp3',
-//   },
-//   dina: {
-//     jump: '/audio/dina-jump.mp3',
-//   },
-// };
-const CUSTOM_AUDIO = {};
+// Lazy-loaded static audio assets per theme (only the active theme is fetched).
+const THEME_AUDIO = {
+  joker: {
+    jump: '/assets/audio/joker/jump.mp3',
+    score: '/assets/audio/joker/milestone.mp3',
+    gameover: '/assets/audio/joker/gameover.mp3',
+  },
+  batman: {
+    jump: '/assets/audio/batman/jump.mp3',
+    gameover: '/assets/audio/batman/gameover.wav',
+  },
+  godzilla: {
+    jump: '/assets/audio/godzilla/jump.wav',
+    score: '/assets/audio/godzilla/milestone.wav',
+    gameover: '/assets/audio/godzilla/gameover.wav',
+  },
+  halloween: {
+    jump: '/assets/audio/halloween/jump.wav',
+    score: '/assets/audio/halloween/milestone.wav',
+    gameover: '/assets/audio/halloween/gameover.wav',
+  },
+  santa: {
+    jump: '/assets/audio/santa/jump.wav',
+    score: '/assets/audio/santa/milestone.mp3',
+    gameover: '/assets/audio/santa/gameover.wav',
+  },
+};
 
-// Prefer natural/neural/deep English male voices so Batman doesn't sound robotic
-const PREFERRED_MALE_HINTS = [
-  'andrew',
-  'brian',
-  'christopher',
-  'eric',
-  'guy',
-  'steffan',
-  'ryan',
-  'roger',
-  'google uk english male',
-  'microsoft george',
-  'microsoft david',
-  'microsoft mark',
-  'daniel',
-  'arthur',
-  'oliver',
-  'nathan',
-  'evan',
-  'aaron',
-  'alex',
-  'rishi',
-  'james',
-  'thomas',
-  'male',
-];
-
-const AVOID_VOICE_HINTS = [
-  'zira',
-  'hazel',
-  'susan',
-  'samantha',
-  'victoria',
-  'karen',
-  'moira',
-  'tessa',
-  'veena',
-  'aria',
-  'jenny',
-  'emma',
-  'ava',
-  'sonia',
-  'libby',
-  'female',
-  'albert',
-  'bad news',
-  'bahh',
-  'bells',
-  'boing',
-  'bubbles',
-  'cellos',
-  'deranged',
-  'fred',
-  'good news',
-  'hysterical',
-  'jester',
-  'junior',
-  'kathy',
-  'organ',
-  'pipe organ',
-  'superstar',
-  'trinoids',
-  'whisper',
-  'wobble',
-  'zarvox',
-];
-
-const NATURAL_VOICE_HINTS = ['natural', 'neural', 'online', 'enhanced', 'premium', 'google'];
+// Playback tuning & debouncing so rapid jumps never stack awkward overlapping voices.
+const CLIP_SETTINGS = {
+  'joker:jump': { gain: 0.92, cooldownMs: 520, isVoice: true },
+  'joker:score': { gain: 0.94, cooldownMs: 1100, isVoice: true },
+  'joker:gameover': { gain: 0.95, cooldownMs: 0, isVoice: true, interrupts: true },
+  'batman:jump': { gain: 0.98, cooldownMs: 1050, isVoice: true },
+  'batman:gameover': { gain: 0.92, cooldownMs: 0, interrupts: true },
+  'godzilla:jump': { gain: 0.72, cooldownMs: 85 },
+  'godzilla:score': { gain: 0.88, cooldownMs: 280 },
+  'godzilla:gameover': { gain: 0.92, cooldownMs: 0, interrupts: true },
+  'halloween:jump': { gain: 0.95, cooldownMs: 85 },
+  'halloween:score': { gain: 0.96, cooldownMs: 280 },
+  'halloween:gameover': { gain: 0.88, cooldownMs: 0, interrupts: true },
+  'santa:jump': { gain: 0.95, cooldownMs: 85 },
+  'santa:score': { gain: 0.95, cooldownMs: 1200, isVoice: true },
+  'santa:gameover': { gain: 0.92, cooldownMs: 0, interrupts: true },
+};
 
 // Cute pentatonic jump pairs for Dina (rotates subtly for a joyful feel)
 const DINA_JUMP_NOTES = [
@@ -109,7 +69,7 @@ const DINA_JUMP_NOTES = [
   { f0: 783.99, f1: 1318.51, f2: 1174.66, bell: 2093.0 }, // G5 -> E6 -> D6 + C7
 ];
 
-// Slight pitch/timing variations for Joker's jump chuckle so consecutive jumps feel alive
+// Slight pitch/timing variations for Joker's Web Audio fallback chuckle
 const JOKER_JUMP_VARIATIONS = [
   [
     { fStart: 320, fPeak: 430, fEnd: 295, formants: [780, 1280, 2480], start: 0.0, dur: 0.095, peak: 0.25, breath: 0.2 },
@@ -136,15 +96,21 @@ export class RetroAudio {
     this.vocalCurve = null;
     this.muted = this._loadMutePreference();
     this.variant = 'classic';
-    this._cachedBatmanVoice = null;
-    this._batmanVoiceIsNatural = false;
-    this._voicesHooked = false;
-    this._batmanSpeakingUntil = 0;
-    this._batmanSafetyTimer = null;
     this._jokerJumpIdx = 0;
     this._dinaJumpIdx = 0;
-    this._customPlayers = new Map();
-    this._activeCustomEl = null;
+
+    // Lazy fetch + decode caches for file-backed themes
+    this._rawBuffers = new Map();
+    this._fetchPromises = new Map();
+    this._audioBuffers = new Map();
+    this._decodePromises = new Map();
+    this._failedKeys = new Set();
+
+    // Active playback & voice debounce tracking
+    this._activeSources = new Set();
+    this._activeVoiceSource = null;
+    this._activeVoiceKey = null;
+    this._lastPlayedAt = new Map();
   }
 
   _loadMutePreference() {
@@ -164,73 +130,14 @@ export class RetroAudio {
   }
 
   setVariant(variant) {
-    if (typeof variant === 'string' && variant.trim()) {
-      this.variant = variant.trim().toLowerCase();
-      if (this.variant === 'batman') {
-        this._warmVoices();
-      }
-      this._preloadCustomForVariant(this.variant);
+    if (typeof variant !== 'string' || !variant.trim()) return;
+    const next = variant.trim().toLowerCase();
+    if (next !== this.variant) {
+      this._stopAllBuffers();
     }
-  }
-
-  _preloadCustomForVariant(variant) {
-    const map = CUSTOM_AUDIO[variant];
-    if (!map) return;
-    for (const [event, url] of Object.entries(map)) {
-      if (!url) continue;
-      const key = `${variant}:${event}`;
-      if (this._customPlayers.has(key)) continue;
-      try {
-        const el = new Audio(url);
-        el.preload = 'auto';
-        this._customPlayers.set(key, el);
-      } catch {
-        // Ignore Audio element errors
-      }
-    }
-  }
-
-  _playCustom(variant, event) {
-    if (this.muted) return false;
-    const url = CUSTOM_AUDIO[variant]?.[event];
-    if (!url) return false;
-    const key = `${variant}:${event}`;
-    let el = this._customPlayers.get(key);
-    if (!el) {
-      try {
-        el = new Audio(url);
-        el.preload = 'auto';
-        this._customPlayers.set(key, el);
-      } catch {
-        return false;
-      }
-    }
-    try {
-      if (this._activeCustomEl && this._activeCustomEl !== el && event === 'gameover') {
-        this._activeCustomEl.pause();
-        this._activeCustomEl.currentTime = 0;
-      }
-      el.currentTime = 0;
-      const p = el.play();
-      this._activeCustomEl = el;
-      if (p && typeof p.catch === 'function') {
-        p.catch(() => {});
-      }
-      return true;
-    } catch {
-      return false;
-    }
-  }
-
-  _stopCustom() {
-    if (this._activeCustomEl) {
-      try {
-        this._activeCustomEl.pause();
-        this._activeCustomEl.currentTime = 0;
-      } catch {
-        // Ignore pause errors
-      }
-      this._activeCustomEl = null;
+    this.variant = next;
+    if (!this.muted) {
+      this._preloadVariant(this.variant);
     }
   }
 
@@ -252,15 +159,16 @@ export class RetroAudio {
   }
 
   /**
-   * Reusable pink-ish noise buffer for realistic laugh breath aspiration
-   * and Batman's soft rooftop cape swoosh.
+   * Reusable pink-ish noise buffer for tactile wind/cape swooshes and fallbacks.
    */
   _createNoiseBuffer(ctx) {
     const sampleRate = ctx.sampleRate || 44100;
     const length = Math.floor(sampleRate * 1.2);
     const buffer = ctx.createBuffer(1, length, sampleRate);
     const data = buffer.getChannelData(0);
-    let b0 = 0, b1 = 0, b2 = 0;
+    let b0 = 0;
+    let b1 = 0;
+    let b2 = 0;
     for (let i = 0; i < length; i++) {
       const white = Math.random() * 2 - 1;
       b0 = 0.997 * b0 + white * 0.029;
@@ -272,7 +180,7 @@ export class RetroAudio {
   }
 
   /**
-   * Gentle asymmetric waveshaper curve adds subtle human vocal rasp/glottal warmth.
+   * Gentle asymmetric waveshaper curve for Joker's fallback synth rasp.
    */
   _createVocalSaturationCurve() {
     const n = 256;
@@ -284,139 +192,232 @@ export class RetroAudio {
     return curve;
   }
 
-  _scoreVoice(voice) {
-    const name = (voice.name || '').toLowerCase();
-    const lang = (voice.lang || '').toLowerCase();
-    if (!lang.startsWith('en')) return -100;
-
-    let score = 0;
-    if (lang === 'en-us' || lang === 'en-gb') score += 8;
-    else score += 4;
-
-    if (NATURAL_VOICE_HINTS.some((h) => name.includes(h))) score += 26;
-    if (AVOID_VOICE_HINTS.some((h) => name.includes(h))) score -= 60;
-
-    const maleIdx = PREFERRED_MALE_HINTS.findIndex((h) => name.includes(h));
-    if (maleIdx !== -1) {
-      score += 32 - Math.min(maleIdx, 18);
+  /**
+   * Fetch raw audio bytes for only the active theme (lazy per-variant loading).
+   * Decoding runs via AudioContext.decodeAudioData() once a context is unlocked.
+   */
+  _preloadVariant(variant) {
+    const map = THEME_AUDIO[variant];
+    if (!map) return;
+    for (const [event, url] of Object.entries(map)) {
+      if (!url) continue;
+      const key = `${variant}:${event}`;
+      this._fetchClip(key, url);
     }
-    return score;
   }
 
-  _warmVoices() {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    try {
-      const synth = window.speechSynthesis;
-      const pick = () => {
-        const voices = synth.getVoices ? synth.getVoices() : [];
-        if (!voices.length) return;
-        let best = null;
-        let bestScore = -999;
-        for (const v of voices) {
-          const s = this._scoreVoice(v);
-          if (s > bestScore) {
-            bestScore = s;
-            best = v;
-          }
+  _fetchClip(key, url) {
+    if (this._failedKeys.has(key)) return Promise.resolve(null);
+    if (this._audioBuffers.has(key)) return Promise.resolve(this._audioBuffers.get(key));
+    if (this._rawBuffers.has(key)) {
+      if (this.ctx) this._decodeClip(key);
+      return Promise.resolve(this._rawBuffers.get(key));
+    }
+    if (this._fetchPromises.has(key)) return this._fetchPromises.get(key);
+
+    const p = fetch(url, { credentials: 'same-origin' })
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.arrayBuffer();
+      })
+      .then((raw) => {
+        this._rawBuffers.set(key, raw);
+        this._fetchPromises.delete(key);
+        if (this.ctx) this._decodeClip(key);
+        return raw;
+      })
+      .catch(() => {
+        this._fetchPromises.delete(key);
+        this._failedKeys.add(key);
+        return null;
+      });
+
+    this._fetchPromises.set(key, p);
+    return p;
+  }
+
+  _decodeWithCompat(ctx, arrayBuffer) {
+    return new Promise((resolve, reject) => {
+      try {
+        const res = ctx.decodeAudioData(
+          arrayBuffer,
+          (decoded) => resolve(decoded),
+          (err) => reject(err)
+        );
+        if (res && typeof res.then === 'function') {
+          res.then(resolve, reject);
         }
-        this._cachedBatmanVoice = best || voices[0] || null;
-        const chosenName = ((this._cachedBatmanVoice && this._cachedBatmanVoice.name) || '').toLowerCase();
-        this._batmanVoiceIsNatural = NATURAL_VOICE_HINTS.some((h) => chosenName.includes(h));
-      };
-      pick();
-      if (!this._voicesHooked && typeof synth.addEventListener === 'function') {
-        synth.addEventListener('voiceschanged', pick);
-        this._voicesHooked = true;
+      } catch (err) {
+        reject(err);
       }
+    });
+  }
+
+  _decodeClip(key) {
+    if (this._audioBuffers.has(key)) return Promise.resolve(this._audioBuffers.get(key));
+    if (this._decodePromises.has(key)) return this._decodePromises.get(key);
+    if (!this.ctx || !this._rawBuffers.has(key)) return Promise.resolve(null);
+
+    const raw = this._rawBuffers.get(key);
+    let copy;
+    try {
+      // Slice before decoding because decodeAudioData() detaches the passed buffer
+      copy = raw.slice(0);
     } catch {
-      // Ignore speechSynthesis errors in restricted browsers
+      return Promise.resolve(null);
+    }
+
+    const p = this._decodeWithCompat(this.ctx, copy)
+      .then((buffer) => {
+        this._audioBuffers.set(key, buffer);
+        this._decodePromises.delete(key);
+        // Free raw bytes after successful decode
+        this._rawBuffers.delete(key);
+        return buffer;
+      })
+      .catch(() => {
+        this._decodePromises.delete(key);
+        this._rawBuffers.delete(key);
+        this._failedKeys.add(key);
+        return null;
+      });
+
+    this._decodePromises.set(key, p);
+    return p;
+  }
+
+  _decodePendingForVariant(variant) {
+    const map = THEME_AUDIO[variant];
+    if (!map || !this.ctx) return;
+    for (const [event, url] of Object.entries(map)) {
+      if (!url) continue;
+      const key = `${variant}:${event}`;
+      if (this._rawBuffers.has(key)) {
+        this._decodeClip(key);
+      } else if (!this._audioBuffers.has(key) && !this._failedKeys.has(key)) {
+        this._fetchClip(key, url);
+      }
     }
   }
 
-  _stopSpeech() {
-    if (this._batmanSafetyTimer) {
-      clearTimeout(this._batmanSafetyTimer);
-      this._batmanSafetyTimer = null;
-    }
-    this._batmanSpeakingUntil = 0;
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  _stopSource(src) {
+    if (!src) return;
     try {
-      window.speechSynthesis.cancel();
+      src.stop(0);
     } catch {
-      // Ignore cancel errors
+      // Already stopped or never started
     }
+    try {
+      src.disconnect();
+    } catch {
+      // Ignore disconnect errors
+    }
+    this._activeSources.delete(src);
+    if (this._activeVoiceSource === src) {
+      this._activeVoiceSource = null;
+      this._activeVoiceKey = null;
+    }
+  }
+
+  _stopAllBuffers() {
+    for (const src of Array.from(this._activeSources)) {
+      this._stopSource(src);
+    }
+    this._activeVoiceSource = null;
+    this._activeVoiceKey = null;
   }
 
   /**
-   * Deliver "I am Batman." cleanly at a brisk, natural Dark Knight pace:
-   *  - Keeps pitch in the natural baritone range (0.68–0.74) instead of
-   *    crushing it to 0.22 (which makes browser TTS sound slow & robotic).
-   *  - Calibrates rate so it's snappy during a jump without sounding rushed.
-   *  - Doesn't cut itself off mid-word when jumping rapidly.
+   * Attempt to play a decoded sample buffer for (variant, event).
+   * Returns:
+   *  - 'played'    : Buffer started playing cleanly (or game-over cut in)
+   *  - 'debounced' : Voice clip is already playing / inside cooldown (don't stack)
+   *  - 'missing'   : No asset configured or fetch/decode failed -> use synth fallback
+   *  - 'loading'   : Still fetching/decoding -> play lightweight fallback if desired
    */
-  _speakBatman() {
-    if (this.muted) return;
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  _playSample(variant, event) {
+    const url = THEME_AUDIO[variant]?.[event];
+    if (!url) return 'missing';
+    if (this.muted) return 'debounced';
 
-    const now = performance.now();
-    // Let the current "I am Batman" finish cleanly instead of stuttering mid-word
-    if (now < this._batmanSpeakingUntil) return;
+    const key = `${variant}:${event}`;
+    if (this._failedKeys.has(key)) return 'missing';
 
-    try {
-      const synth = window.speechSynthesis;
-      if (!this._cachedBatmanVoice) this._warmVoices();
+    const cfg = CLIP_SETTINGS[key] || { gain: 0.92, cooldownMs: 0 };
+    const nowMs = performance.now();
 
-      const utter = new SpeechSynthesisUtterance('I am Batman.');
-      if (this._cachedBatmanVoice) {
-        utter.voice = this._cachedBatmanVoice;
-        utter.lang = this._cachedBatmanVoice.lang || 'en-US';
-      } else {
-        utter.lang = 'en-US';
+    // Debounce rapid voice clips / overlapping repeats
+    if (!cfg.interrupts) {
+      if (cfg.isVoice && this._activeVoiceSource && this._activeVoiceKey === key) {
+        return 'debounced';
       }
-
-      if (this._batmanVoiceIsNatural) {
-        // Neural/Natural voices sound best with gentler pitch shift and brisk pace
-        utter.pitch = 0.76;
-        utter.rate = 1.32;
-      } else {
-        // Classic desktop voices need a touch more speed and moderate baritone pitch
-        utter.pitch = 0.68;
-        utter.rate = 1.44;
+      const prev = this._lastPlayedAt.get(key);
+      if (prev !== undefined && cfg.cooldownMs > 0 && nowMs - prev < cfg.cooldownMs) {
+        return 'debounced';
       }
-      utter.volume = 1.0;
-
-      // Guard window so rapid jumps play the cape swoosh cleanly while speech finishes
-      this._batmanSpeakingUntil = now + 950;
-      utter.onend = () => {
-        this._batmanSpeakingUntil = 0;
-        if (this._batmanSafetyTimer) {
-          clearTimeout(this._batmanSafetyTimer);
-          this._batmanSafetyTimer = null;
-        }
-      };
-      utter.onerror = () => {
-        this._batmanSpeakingUntil = 0;
-        if (this._batmanSafetyTimer) {
-          clearTimeout(this._batmanSafetyTimer);
-          this._batmanSafetyTimer = null;
-        }
-      };
-
-      if (this._batmanSafetyTimer) clearTimeout(this._batmanSafetyTimer);
-      this._batmanSafetyTimer = setTimeout(() => {
-        this._batmanSpeakingUntil = 0;
-        this._batmanSafetyTimer = null;
-      }, 1500);
-
-      synth.speak(utter);
-    } catch {
-      this._batmanSpeakingUntil = 0;
     }
+
+    const buffer = this._audioBuffers.get(key);
+    if (!buffer) {
+      // Kick off lazy fetch/decode so subsequent cues play immediately
+      this._fetchClip(key, url);
+      if (this.ctx && this._rawBuffers.has(key)) {
+        this._decodeClip(key);
+      }
+      return 'loading';
+    }
+
+    if (cfg.interrupts) {
+      this._stopAllBuffers();
+    }
+
+    this._lastPlayedAt.set(key, nowMs);
+
+    this._withRunningContext((ctx, master, now) => {
+      if (cfg.interrupts) {
+        this._stopAllBuffers();
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(cfg.gain, now);
+
+      src.connect(gain);
+      gain.connect(master);
+
+      this._activeSources.add(src);
+      if (cfg.isVoice) {
+        if (this._activeVoiceSource && this._activeVoiceSource !== src) {
+          this._stopSource(this._activeVoiceSource);
+        }
+        this._activeVoiceSource = src;
+        this._activeVoiceKey = key;
+      }
+
+      src.onended = () => {
+        this._activeSources.delete(src);
+        if (this._activeVoiceSource === src) {
+          this._activeVoiceSource = null;
+          this._activeVoiceKey = null;
+        }
+        try {
+          src.disconnect();
+          gain.disconnect();
+        } catch {
+          // Ignore disconnect errors
+        }
+      };
+
+      src.start(now);
+    });
+
+    return 'played';
   }
 
   /**
    * Lazily create/resume the AudioContext strictly on a user gesture
-   * so browsers never emit autoplay warnings.
+   * (tap/key) so mobile Safari and Chrome unlock cleanly without warnings.
    */
   unlock() {
     if (this.muted) return;
@@ -425,9 +426,7 @@ export class RetroAudio {
     if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
       ctx.resume().catch(() => {});
     }
-    if (this.variant === 'batman') {
-      this._warmVoices();
-    }
+    this._decodePendingForVariant(this.variant);
   }
 
   isMuted() {
@@ -438,16 +437,16 @@ export class RetroAudio {
     this.muted = !this.muted;
     this._saveMutePreference();
     if (this.muted) {
-      this._stopSpeech();
-      this._stopCustom();
+      this._stopAllBuffers();
     } else {
       this.unlock();
+      this._preloadVariant(this.variant);
     }
     return this.muted;
   }
 
   /**
-   * Run a sound synthesis callback immediately if running, or right after
+   * Run a Web Audio callback immediately if running, or right after
    * resume() resolves (within 350ms) so the first jump/tap always plays.
    */
   _withRunningContext(fn) {
@@ -488,7 +487,15 @@ export class RetroAudio {
    */
   playJump(variantOverride) {
     const v = variantOverride || this.variant;
-    if (this._playCustom(v, 'jump')) return;
+    if (this.muted) return;
+
+    const status = this._playSample(v, 'jump');
+    if (status === 'played') return;
+    if (status === 'debounced') {
+      // Keep rapid Batman jumps feeling tactile with a subtle cape whoosh while voice finishes
+      if (v === 'batman') this._playBatmanTactile();
+      return;
+    }
 
     if (v === 'joker') {
       const variation = JOKER_JUMP_VARIATIONS[this._jokerJumpIdx % JOKER_JUMP_VARIATIONS.length];
@@ -497,7 +504,7 @@ export class RetroAudio {
       return;
     }
     if (v === 'batman') {
-      this._playBatmanJump();
+      this._playBatmanTactile();
       return;
     }
     if (v === 'dina') {
@@ -519,7 +526,10 @@ export class RetroAudio {
    */
   playScore(variantOverride) {
     const v = variantOverride || this.variant;
-    if (this._playCustom(v, 'score')) return;
+    if (this.muted) return;
+
+    const status = this._playSample(v, 'score');
+    if (status === 'played' || status === 'debounced') return;
 
     if (v === 'joker') {
       this._playJokerLaugh([
@@ -553,10 +563,15 @@ export class RetroAudio {
    */
   playGameOver(variantOverride) {
     const v = variantOverride || this.variant;
-    if (this._playCustom(v, 'gameover')) return;
+    if (this.muted) return;
+
+    const status = this._playSample(v, 'gameover');
+    if (status === 'played' || status === 'debounced') return;
+
+    // Ensure any previous theme voice stops cleanly before the fallback crash plays
+    this._stopAllBuffers();
 
     if (v === 'joker') {
-      // Dramatic echoing villain laugh with breathy gasp and natural deceleration
       this._playJokerLaugh([
         { fStart: 480, fPeak: 640, fEnd: 430, formants: [880, 1500, 2680], start: 0.0, dur: 0.12, peak: 0.3, breath: 0.26 },
         { fStart: 455, fPeak: 590, fEnd: 390, formants: [850, 1430, 2600], start: 0.14, dur: 0.12, peak: 0.29, breath: 0.24 },
@@ -568,7 +583,6 @@ export class RetroAudio {
       return;
     }
     if (v === 'batman') {
-      this._stopSpeech();
       this._playBatmanGameOver();
       return;
     }
@@ -586,16 +600,16 @@ export class RetroAudio {
     this._playClassicGameOver();
   }
 
-  // --- Classic / Night / Color Retro Cues ---
+  // --- Classic / Night / Color: Pure Web Audio API (no external files) ---
 
   _playClassicJump() {
     this._withRunningContext((ctx, master, now) => {
+      // Rising retro jump sweep
       const body = ctx.createOscillator();
       const bodyGain = ctx.createGain();
       body.type = 'triangle';
       body.frequency.setValueAtTime(380, now);
-      body.frequency.exponentialRampToValueAtTime(720, now + 0.055);
-      body.frequency.exponentialRampToValueAtTime(610, now + 0.1);
+      body.frequency.exponentialRampToValueAtTime(720, now + 0.095);
 
       bodyGain.gain.setValueAtTime(0.001, now);
       bodyGain.gain.linearRampToValueAtTime(0.22, now + 0.005);
@@ -614,26 +628,26 @@ export class RetroAudio {
 
       edge.type = 'square';
       edge.frequency.setValueAtTime(380, now);
-      edge.frequency.exponentialRampToValueAtTime(720, now + 0.055);
-      edge.frequency.exponentialRampToValueAtTime(610, now + 0.09);
+      edge.frequency.exponentialRampToValueAtTime(720, now + 0.09);
 
       edgeGain.gain.setValueAtTime(0.001, now);
       edgeGain.gain.linearRampToValueAtTime(0.085, now + 0.004);
-      edgeGain.gain.exponentialRampToValueAtTime(0.001, now + 0.092);
+      edgeGain.gain.exponentialRampToValueAtTime(0.001, now + 0.095);
 
       edge.connect(filter);
       filter.connect(edgeGain);
       edgeGain.connect(master);
       edge.start(now);
-      edge.stop(now + 0.098);
+      edge.stop(now + 0.1);
     });
   }
 
   _playClassicScore() {
     this._withRunningContext((ctx, master, now) => {
+      // Official offline Chrome Dino milestone chime: 880Hz (A5) -> 1175Hz (D6)
       const notes = [
-        { freq: 987.77, start: 0.0, dur: 0.075, peak: 0.16 },   // B5
-        { freq: 1318.51, start: 0.078, dur: 0.25, peak: 0.18 }, // E6
+        { freq: 880.0, start: 0.0, dur: 0.075, peak: 0.16 },
+        { freq: 1175.0, start: 0.078, dur: 0.25, peak: 0.18 },
       ];
 
       for (const note of notes) {
@@ -677,6 +691,7 @@ export class RetroAudio {
 
   _playClassicGameOver() {
     this._withRunningContext((ctx, master, now) => {
+      // Low double-buzz game over
       const pulses = [
         { f0: 210, f1: 108, start: 0.0, dur: 0.09, peak: 0.19, type: 'sawtooth' },
         { f0: 155, f1: 64, start: 0.062, dur: 0.19, peak: 0.17, type: 'square' },
@@ -710,7 +725,7 @@ export class RetroAudio {
     });
   }
 
-  // --- Joker: Multi-formant breathy laugh with vocal rasp & slapback echo ---
+  // --- Joker Fallback (used only for milestone or if audio asset fails to load) ---
 
   _playJokerLaugh(bursts, withEcho = false) {
     this._withRunningContext((ctx, master, now) => {
@@ -739,13 +754,11 @@ export class RetroAudio {
 
       for (const b of bursts) {
         const t0 = now + b.start;
-        // Tiny random humanization per burst so no two laughs sound mechanical
         const jitter = 0.96 + Math.random() * 0.08;
         const fStart = b.fStart * jitter;
         const fPeak = b.fPeak * jitter;
         const fEnd = b.fEnd * jitter;
 
-        // 1. Breathy "H" aspiration noise burst at syllable onset
         if (this.noiseBuffer) {
           const breathSrc = ctx.createBufferSource();
           breathSrc.buffer = this.noiseBuffer;
@@ -766,7 +779,6 @@ export class RetroAudio {
           breathSrc.start(t0, Math.random() * 0.4, b.dur + 0.02);
         }
 
-        // 2. Voiced glottal source with vibrato cackle shake + soft vocal saturation
         const source = ctx.createOscillator();
         source.type = 'sawtooth';
         source.frequency.setValueAtTime(fStart, t0 + 0.008);
@@ -783,7 +795,6 @@ export class RetroAudio {
         const shaper = ctx.createWaveShaper();
         if (this.vocalCurve) shaper.curve = this.vocalCurve;
 
-        // 3. Parallel 3-formant vocal tract ("HAA" / "HEE" grin resonance)
         const env = ctx.createGain();
         env.gain.setValueAtTime(0.001, t0 + 0.008);
         env.gain.linearRampToValueAtTime(b.peak, t0 + 0.024);
@@ -809,7 +820,6 @@ export class RetroAudio {
           fg.connect(env);
         }
 
-        // Gentle chest resonance low layer
         const chest = ctx.createOscillator();
         chest.type = 'triangle';
         chest.frequency.setValueAtTime(fStart * 0.5, t0 + 0.008);
@@ -833,11 +843,10 @@ export class RetroAudio {
     });
   }
 
-  // --- Batman: Natural-paced "I am Batman." voice + cinematic cape swoosh ---
+  // --- Batman: Tactile cape swoosh (played while voice is debounced / loading) + milestone ---
 
-  _playBatmanJump() {
+  _playBatmanTactile() {
     this._withRunningContext((ctx, master, now) => {
-      // Soft dark leather/bass thump for crisp frame-0 tactile response
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'triangle';
@@ -853,7 +862,6 @@ export class RetroAudio {
       osc.start(now);
       osc.stop(now + 0.14);
 
-      // Subtle rooftop cape wind whoosh
       if (this.noiseBuffer) {
         const whoosh = ctx.createBufferSource();
         whoosh.buffer = this.noiseBuffer;
@@ -874,7 +882,6 @@ export class RetroAudio {
         whoosh.start(now, Math.random() * 0.3, 0.18);
       }
     });
-    this._speakBatman();
   }
 
   _playBatmanScore() {
@@ -935,7 +942,6 @@ export class RetroAudio {
     this._dinaJumpIdx++;
 
     this._withRunningContext((ctx, master, now) => {
-      // Soft rounded bubble-pop bounce ("pi~p!")
       const pop = ctx.createOscillator();
       const popGain = ctx.createGain();
       pop.type = 'sine';
@@ -952,7 +958,6 @@ export class RetroAudio {
       pop.start(now);
       pop.stop(now + 0.165);
 
-      // Sweet pastel music-box bell shimmer
       const bell = ctx.createOscillator();
       const bellOver = ctx.createOscillator();
       const bellFilter = ctx.createBiquadFilter();
@@ -988,7 +993,6 @@ export class RetroAudio {
 
   _playDinaScore() {
     this._withRunningContext((ctx, master, now) => {
-      // Magical pink fairy wand / music-box arpeggio with gentle sparkle tail
       const notes = [
         { freq: 1046.5, start: 0.0, dur: 0.22, peak: 0.12 },   // C6
         { freq: 1318.51, start: 0.055, dur: 0.24, peak: 0.13 }, // E6
@@ -1041,7 +1045,6 @@ export class RetroAudio {
 
   _playDinaGameOver() {
     this._withRunningContext((ctx, master, now) => {
-      // Cozy cute sleepy music-box cadence (G5 -> E5 -> C5)
       const notes = [
         { freq: 783.99, endFreq: 740.0, start: 0.0, dur: 0.16, peak: 0.15 },
         { freq: 659.25, endFreq: 622.25, start: 0.13, dur: 0.18, peak: 0.14 },
@@ -1067,7 +1070,7 @@ export class RetroAudio {
     });
   }
 
-  // --- 7 New Edition Sound Packs (zero external MP3s, crisp Web Audio) ---
+  // --- Built-in Web Audio packs & fallbacks for themed editions ---
 
   _playNarutoJump() {
     this._withRunningContext((ctx, master, now) => {
@@ -1083,7 +1086,9 @@ export class RetroAudio {
         g.gain.setValueAtTime(0.001, now);
         g.gain.linearRampToValueAtTime(0.18, now + 0.015);
         g.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
-        whoosh.connect(bp); bp.connect(g); g.connect(master);
+        whoosh.connect(bp);
+        bp.connect(g);
+        g.connect(master);
         whoosh.start(now, Math.random() * 0.3, 0.15);
       }
       const osc = ctx.createOscillator();
@@ -1094,8 +1099,10 @@ export class RetroAudio {
       g.gain.setValueAtTime(0.001, now);
       g.gain.linearRampToValueAtTime(0.15, now + 0.008);
       g.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
-      osc.connect(g); g.connect(master);
-      osc.start(now); osc.stop(now + 0.12);
+      osc.connect(g);
+      g.connect(master);
+      osc.start(now);
+      osc.stop(now + 0.12);
     });
   }
 
@@ -1109,14 +1116,15 @@ export class RetroAudio {
       g.gain.setValueAtTime(0.001, now);
       g.gain.linearRampToValueAtTime(0.18, now + 0.006);
       g.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
-      osc.connect(g); g.connect(master);
-      osc.start(now); osc.stop(now + 0.12);
+      osc.connect(g);
+      g.connect(master);
+      osc.start(now);
+      osc.stop(now + 0.12);
     });
   }
 
   _playWednesdayJump() {
     this._withRunningContext((ctx, master, now) => {
-      // Plucked gothic cello / harpsichord hop
       const osc = ctx.createOscillator();
       const flt = ctx.createBiquadFilter();
       const g = ctx.createGain();
@@ -1129,8 +1137,11 @@ export class RetroAudio {
       g.gain.setValueAtTime(0.001, now);
       g.gain.linearRampToValueAtTime(0.16, now + 0.006);
       g.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
-      osc.connect(flt); flt.connect(g); g.connect(master);
-      osc.start(now); osc.stop(now + 0.16);
+      osc.connect(flt);
+      flt.connect(g);
+      g.connect(master);
+      osc.start(now);
+      osc.stop(now + 0.16);
     });
   }
 
@@ -1147,14 +1158,16 @@ export class RetroAudio {
       g.gain.setValueAtTime(0.001, now);
       g.gain.linearRampToValueAtTime(0.22, now + 0.012);
       g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
-      osc.connect(flt); flt.connect(g); g.connect(master);
-      osc.start(now); osc.stop(now + 0.23);
+      osc.connect(flt);
+      flt.connect(g);
+      g.connect(master);
+      osc.start(now);
+      osc.stop(now + 0.23);
     });
   }
 
   _playHalloweenJump() {
     this._withRunningContext((ctx, master, now) => {
-      // Spooky playful theremin glide
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
       osc.type = 'sine';
@@ -1164,14 +1177,15 @@ export class RetroAudio {
       g.gain.setValueAtTime(0.001, now);
       g.gain.linearRampToValueAtTime(0.18, now + 0.012);
       g.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
-      osc.connect(g); g.connect(master);
-      osc.start(now); osc.stop(now + 0.18);
+      osc.connect(g);
+      g.connect(master);
+      osc.start(now);
+      osc.stop(now + 0.18);
     });
   }
 
   _playSantaJump() {
     this._withRunningContext((ctx, master, now) => {
-      // Cheerful sleigh-bell double chime leap
       [1318.51, 1760.0].forEach((freq, i) => {
         const t0 = now + i * 0.032;
         const osc = ctx.createOscillator();
@@ -1181,8 +1195,10 @@ export class RetroAudio {
         g.gain.setValueAtTime(0.001, t0);
         g.gain.linearRampToValueAtTime(0.13, t0 + 0.005);
         g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.16);
-        osc.connect(g); g.connect(master);
-        osc.start(t0); osc.stop(t0 + 0.17);
+        osc.connect(g);
+        g.connect(master);
+        osc.start(t0);
+        osc.stop(t0 + 0.17);
       });
     });
   }
@@ -1200,8 +1216,11 @@ export class RetroAudio {
       g.gain.setValueAtTime(0.001, now);
       g.gain.linearRampToValueAtTime(0.11, now + 0.006);
       g.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
-      osc.connect(flt); flt.connect(g); g.connect(master);
-      osc.start(now); osc.stop(now + 0.14);
+      osc.connect(flt);
+      flt.connect(g);
+      g.connect(master);
+      osc.start(now);
+      osc.stop(now + 0.14);
     });
   }
 
@@ -1217,8 +1236,10 @@ export class RetroAudio {
         g.gain.setValueAtTime(0.001, t0);
         g.gain.linearRampToValueAtTime(peak, t0 + 0.006);
         g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.22);
-        osc.connect(g); g.connect(master);
-        osc.start(t0); osc.stop(t0 + 0.24);
+        osc.connect(g);
+        g.connect(master);
+        osc.start(t0);
+        osc.stop(t0 + 0.24);
       });
     });
   }
@@ -1237,8 +1258,11 @@ export class RetroAudio {
       g.gain.setValueAtTime(0.001, now);
       g.gain.linearRampToValueAtTime(0.24, now + 0.01);
       g.gain.exponentialRampToValueAtTime(0.001, now + dur);
-      osc.connect(flt); flt.connect(g); g.connect(master);
-      osc.start(now); osc.stop(now + dur + 0.02);
+      osc.connect(flt);
+      flt.connect(g);
+      g.connect(master);
+      osc.start(now);
+      osc.stop(now + dur + 0.02);
     });
   }
 
@@ -1255,8 +1279,10 @@ export class RetroAudio {
         g.gain.setValueAtTime(0.001, t0);
         g.gain.linearRampToValueAtTime(peak, t0 + 0.008);
         g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.22);
-        osc.connect(g); g.connect(master);
-        osc.start(t0); osc.stop(t0 + 0.24);
+        osc.connect(g);
+        g.connect(master);
+        osc.start(t0);
+        osc.stop(t0 + 0.24);
       });
     });
   }

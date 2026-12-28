@@ -32,7 +32,7 @@ import {
   drawMarioGround,
   drawSnowGround,
   drawWorldParticles,
-} from './sprites.js';
+} from './sprites.js?v=2';
 
 export const GAME_WIDTH = 600;
 export const GAME_HEIGHT = 150;
@@ -2049,7 +2049,7 @@ export class DinoGame {
     } else if (this.state === 'idle') {
       spriteName = this.dino.blinking ? 'dinoBlink' : 'dinoIdle';
     } else if (this.dino.jumping) {
-      spriteName = 'dinoIdle';
+      spriteName = this.variant === 'joker' ? 'dinoJump' : 'dinoIdle';
     } else if (isDucking) {
       spriteName = this.dino.animFrame === 0 ? 'dinoDuck1' : 'dinoDuck2';
     } else {

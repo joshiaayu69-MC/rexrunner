@@ -6,8 +6,8 @@
  * - Embed snippet copy button on each game page.
  */
 
-import { RetroAudio } from './audio.js?v=6';
-import { DinoGame, VARIANTS } from './game.js?v=8';
+import { RetroAudio } from './audio.js?v=8';
+import { DinoGame, VARIANTS } from './game.js?v=9';
 import { LANG_CODES, SUPPORTED_LANGS, getTranslation } from './i18n.js?v=7';
 
 const THEME_KEY = 'dino_theme';
