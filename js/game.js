@@ -995,10 +995,13 @@ export class DinoGame {
     this.offsetX = 0;
     this.offsetY = 0;
     this.isMobileViewport = false;
+    this.isPortraitFullscreen = false;
     this.viewOriginX = 0;
     this.viewWidth = GAME_WIDTH;
     this.viewTopY = 0;
     this.viewHeight = GAME_HEIGHT;
+    this._lastFsBg = null;
+    this._lastFsFg = null;
 
     this.state = 'idle';
     this.rafId = null;
@@ -1219,10 +1222,54 @@ export class DinoGame {
     const isFullscreen = Boolean(
       document.fullscreenElement || document.webkitFullscreenElement
     );
+    const isPortraitFullscreen = isFullscreen && window.innerWidth <= 768;
     const isMobile = !isFullscreen && window.innerWidth <= 768;
-    this.isMobileViewport = isMobile;
+    this.isPortraitFullscreen = isPortraitFullscreen;
+    this.isMobileViewport = isMobile || isPortraitFullscreen;
 
-    if (isMobile) {
+    if (isPortraitFullscreen) {
+      // Portrait-only mobile fullscreen: fill 100% of width edge-to-edge,
+      // place the ground line ~62% down the viewport, and choose a camera
+      // width that keeps the dino big & crisp with fair obstacle lookahead.
+      const desiredViewWidth = Math.round(
+        Math.min(GAME_WIDTH, Math.max(360, rect.width * 0.92))
+      );
+      const uniformScale = Math.min(
+        targetW / desiredViewWidth,
+        targetH / (GAME_HEIGHT + 20)
+      );
+      const viewWidth = targetW / uniformScale;
+      const viewHeight = targetH / uniformScale;
+      const clampedViewW = Math.min(GAME_WIDTH, viewWidth);
+      const viewOriginX =
+        clampedViewW < GAME_WIDTH
+          ? Math.min(24, Math.max(0, GAME_WIDTH - clampedViewW))
+          : 0;
+
+      const groundScreenY = targetH * 0.62;
+      const rawOffsetY = Math.round(
+        groundScreenY - CONFIG.GROUND_LINE_Y * uniformScale
+      );
+      const minOffsetY = Math.round(12 * dpr);
+      const maxOffsetY = Math.round(targetH - GAME_HEIGHT * uniformScale);
+      const offsetY = Math.max(
+        Math.min(rawOffsetY, maxOffsetY),
+        Math.min(minOffsetY, maxOffsetY)
+      );
+      const offsetX =
+        viewWidth <= GAME_WIDTH + 0.5
+          ? Math.round(-viewOriginX * uniformScale)
+          : Math.round((targetW - GAME_WIDTH * uniformScale) / 2);
+
+      this.scaleX = uniformScale;
+      this.scaleY = uniformScale;
+      this.offsetX = offsetX;
+      this.offsetY = offsetY;
+      this.viewOriginX = viewOriginX;
+      this.viewWidth = clampedViewW;
+      this.viewTopY = -offsetY / uniformScale;
+      this.viewHeight = viewHeight;
+    } else if (isMobile) {
       // On mobile viewports, show fewer horizontal world units so the Dino,
       // obstacles, and score render at a crisp, playable physical size, with
       // the ground anchored near the bottom and extra sky headroom for jumps.
@@ -1823,6 +1870,15 @@ export class DinoGame {
 
   render() {
     const pal = this._getCurrentPalette();
+    if (this._lastFsBg !== pal.bg || this._lastFsFg !== pal.fg) {
+      this._lastFsBg = pal.bg;
+      this._lastFsFg = pal.fg;
+      const stageEl = this.canvas.parentElement;
+      if (stageEl) {
+        stageEl.style.setProperty('--fs-bg', pal.bg);
+        stageEl.style.setProperty('--fs-fg', pal.fg);
+      }
+    }
     const ctx = this.ctx;
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1836,6 +1892,7 @@ export class DinoGame {
       topY: this.viewTopY,
       height: this.viewHeight,
       isMobile: this.isMobileViewport,
+      isPortraitFullscreen: this.isPortraitFullscreen,
     });
   }
 
@@ -1846,7 +1903,11 @@ export class DinoGame {
       topY: 0,
       height: GAME_HEIGHT,
       isMobile: false,
+      isPortraitFullscreen: false,
     };
+    const skyLift = v.isPortraitFullscreen
+      ? Math.max(0, Math.min(180, -v.topY * 0.45))
+      : 0;
     ctx.save();
     ctx.setTransform(scaleX, 0, 0, scaleY, offsetX, offsetY);
     ctx.imageSmoothingEnabled = false;
@@ -1866,19 +1927,26 @@ export class DinoGame {
 
     if (baseNightOpacity > 0.04) {
       const wrapMobile = v.isMobile && v.width < GAME_WIDTH;
-      for (const s of this.stars) {
+      for (let i = 0; i < this.stars.length; i++) {
+        const s = this.stars[i];
         const starX = wrapMobile
           ? v.originX + ((((s.x - v.originX) % v.width) + v.width) % v.width)
           : s.x;
-        drawStar(ctx, starX, s.y, s.frame, pal.star, baseNightOpacity * 0.85);
+        const starY = v.isPortraitFullscreen
+          ? s.y - skyLift * (0.4 + (i % 3) * 0.32)
+          : s.y;
+        drawStar(ctx, starX, starY, s.frame, pal.star, baseNightOpacity * 0.85);
       }
       const renderMoonX = wrapMobile
         ? v.originX + ((((this.moonX - v.originX) % v.width) + v.width) % v.width)
         : this.moonX;
+      const renderMoonY = v.isPortraitFullscreen
+        ? Math.round(32 - skyLift * 0.72)
+        : 32;
       drawMoon(
         ctx,
         renderMoonX,
-        32,
+        renderMoonY,
         this.moonPhase,
         pal.moon,
         pal.bg,
@@ -1916,8 +1984,12 @@ export class DinoGame {
 
     // Clouds (skip on moody dark sky worlds for cleaner silhouette contrast)
     if (!ALWAYS_NIGHT_VARIANTS.has(this.variant) || this.variant === 'night') {
-      for (const c of this.clouds) {
-        drawSprite(ctx, 'cloud', c.x, c.y, pal.cloud, 2);
+      for (let i = 0; i < this.clouds.length; i++) {
+        const c = this.clouds[i];
+        const cloudY = v.isPortraitFullscreen
+          ? Math.round(c.y - skyLift * (i % 2 === 0 ? 0.55 : 0.22))
+          : c.y;
+        drawSprite(ctx, 'cloud', c.x, cloudY, pal.cloud, 2);
       }
     }
 
@@ -1997,11 +2069,15 @@ export class DinoGame {
     );
 
     // Scoreboard (top-right of active viewport)
-    const hudRightX = v.originX + v.width - (v.isMobile ? 12 : 14);
-    const hudTopY = v.topY + (v.isMobile ? 12 : 14);
+    const hudRightX = v.originX + v.width - 14;
+    const hudTopY = v.isPortraitFullscreen
+      ? Math.max(v.topY + 62, Math.round(v.topY + v.height * 0.24))
+      : v.topY + (v.isMobile ? 12 : 14);
     const hudCenterX = v.originX + v.width / 2;
 
-    ctx.font = '700 13px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
+    ctx.font = v.isPortraitFullscreen
+      ? '700 15px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace'
+      : '700 13px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
     ctx.textBaseline = 'top';
     ctx.textAlign = 'right';
 
@@ -2024,20 +2100,40 @@ export class DinoGame {
 
     // Idle prompt
     if (this.state === 'idle') {
-      const idleY = v.isMobile ? Math.round(v.topY + v.height * 0.42) : 68;
+      const idleY = v.isPortraitFullscreen
+        ? Math.min(CONFIG.GROUND_FEET_Y - 62, Math.round(v.topY + v.height * 0.42))
+        : v.isMobile
+          ? Math.round(v.topY + v.height * 0.42)
+          : 68;
       ctx.textAlign = 'center';
-      ctx.font = '600 11.5px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
+      ctx.font = v.isPortraitFullscreen
+        ? '600 12.5px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace'
+        : '600 11.5px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
       ctx.fillStyle = pal.dim;
-      ctx.fillText(this.startPrompt, hudCenterX, idleY, v.width - 24);
+      ctx.fillText(this.startPrompt, hudCenterX, idleY, v.width - 28);
     }
 
     // Game Over overlay
     if (this.state === 'gameover') {
-      const gameOverY = v.isMobile
-        ? Math.round(v.topY + Math.max(42, v.height * 0.27))
-        : 48;
-      const restartY = v.isMobile ? gameOverY + 46 : 92;
-      drawPixelText(ctx, 'GAME OVER', hudCenterX, gameOverY, pal.fg, 2, 3);
+      const gameOverY = v.isPortraitFullscreen
+        ? Math.min(CONFIG.GROUND_FEET_Y - 102, Math.round(v.topY + v.height * 0.34))
+        : v.isMobile
+          ? Math.round(v.topY + Math.max(42, v.height * 0.27))
+          : 48;
+      const restartY = v.isPortraitFullscreen
+        ? Math.min(CONFIG.GROUND_FEET_Y - 62, gameOverY + 48)
+        : v.isMobile
+          ? gameOverY + 46
+          : 92;
+      drawPixelText(
+        ctx,
+        'GAME OVER',
+        hudCenterX,
+        gameOverY,
+        pal.fg,
+        v.isPortraitFullscreen ? 3 : 2,
+        v.isPortraitFullscreen ? 2 : 3
+      );
       drawRestartIcon(ctx, hudCenterX, restartY, pal.bg, pal.fg);
     }
 

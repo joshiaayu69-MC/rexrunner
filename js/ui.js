@@ -7,7 +7,7 @@
  */
 
 import { RetroAudio } from './audio.js?v=6';
-import { DinoGame, VARIANTS } from './game.js?v=7';
+import { DinoGame, VARIANTS } from './game.js?v=8';
 import { LANG_CODES, SUPPORTED_LANGS, getTranslation } from './i18n.js?v=7';
 
 const THEME_KEY = 'dino_theme';
@@ -1448,6 +1448,7 @@ function init() {
     const onFsChange = () => {
       syncFullscreenUI();
       requestAnimationFrame(() => game.resize());
+      setTimeout(() => game.resize(), 180);
     };
     document.addEventListener('fullscreenchange', onFsChange);
     document.addEventListener('webkitfullscreenchange', onFsChange);
@@ -1519,22 +1520,26 @@ function init() {
   // --- Touch & Pointer ---
   let touchStartY = null;
   let swipeDucking = false;
+  const isStageButton = (target) =>
+    Boolean(target && typeof target.closest === 'function' && target.closest('button'));
 
-  canvas.addEventListener('pointerdown', (e) => {
+  stage.addEventListener('pointerdown', (e) => {
+    if (isStageButton(e.target)) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     if (e.pointerType === 'touch') return;
     e.preventDefault();
     game.handleCanvasPointerDown();
   });
 
-  canvas.addEventListener('pointerup', (e) => {
+  stage.addEventListener('pointerup', (e) => {
     if (e.pointerType === 'touch') return;
     game.handleJumpEnd();
   });
 
-  canvas.addEventListener(
+  stage.addEventListener(
     'touchstart',
     (e) => {
+      if (isStageButton(e.target)) return;
       if (e.touches.length !== 1) return;
       e.preventDefault();
       touchStartY = e.touches[0].clientY;
@@ -1544,9 +1549,10 @@ function init() {
     { passive: false }
   );
 
-  canvas.addEventListener(
+  stage.addEventListener(
     'touchmove',
     (e) => {
+      if (getFullscreenEl()) e.preventDefault();
       if (touchStartY === null || e.touches.length !== 1) return;
       const dy = e.touches[0].clientY - touchStartY;
       if (dy > 22 && !swipeDucking) {
@@ -1558,7 +1564,7 @@ function init() {
         game.handleDuck(false);
       }
     },
-    { passive: true }
+    { passive: false }
   );
 
   const endTouch = () => {
@@ -1569,8 +1575,8 @@ function init() {
     }
     game.handleJumpEnd();
   };
-  canvas.addEventListener('touchend', endTouch, { passive: true });
-  canvas.addEventListener('touchcancel', endTouch, { passive: true });
+  stage.addEventListener('touchend', endTouch, { passive: true });
+  stage.addEventListener('touchcancel', endTouch, { passive: true });
 
   if (duckBtn) {
     const startDuck = (e) => {
